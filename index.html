@@ -7,23 +7,28 @@
     <link href="style.css" rel="stylesheet">
   </head>
   <body>
-    <form id="login-form">
+    <form id="loginForm">
       <label>username or email</label><br>
       <input name="username_email" type="text" autocomplete="username" required><br>
       <label>password</label><br>
       <input name="password" type="password" autocomplete="password" required><br>
-      <button id="login-button" type="submit">log in</button>
+      <button id="loginBtn" type="submit">log in</button>
     </form>
   
-    <p id="status" role="status"></p>
+    <pre id="status" role="status"></pre>
     <pre id="jwt"></pre>
 
-    <main id="profile" hidden>
-      <button id="logout-button" type="button">log out</button>
-      <p id="user-name"></p>
-      <p id="xp-total"></p>
+    <main id="main" hidden>
+      <button id="logoutBtn" type="button">log out</button>
 
-      <!-- <section> -->
+      <section id="basicIdent"> <pre></pre></section>
+      <section id="auditRatio"><pre></pre></section>
+      <section id="xpAmount"><pre></pre></section>
+      <section id="userLevel"><pre></pre></section>
+      <section id="audits"><pre></pre></section>
+      <section id="skills"><pre></pre></section>
+
+     <!-- <section> -->
       <!--   <h2>XP over time</h2> -->
       <!--   <svg id="xp-chart" viewBox="0 0 600 240" role="img" -->
       <!--        aria-label="XP earned over time"></svg> -->

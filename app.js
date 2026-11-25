@@ -4,12 +4,20 @@ const GRAPHQL_URL = "https://platform.zone01.gr/api/graphql-engine/v1/graphql"
 const AUTH_URL = "https://platform.zone01.gr/api/auth/signin"
 let jwt = null // kept in memory, lost when the page is refreshed
 
-const form = document.querySelector("#login-form")
-const loginButton = document.querySelector("#login-button");
-const logoutButton = document.querySelector("#logout-button");
+const form = document.querySelector("#loginForm")
+const loginBtn = document.querySelector("#loginBtn")
+
 const statusEl = document.querySelector("#status")
-const profile = document.querySelector("#profile");
-const jwtEl = document.querySelector("#jwt");
+const jwtEl = document.querySelector("#jwt")
+
+const mainEl = document.querySelector("#main")
+const logoutBtn = document.querySelector("#logoutBtn")
+const basicIdentEl = document.querySelector("#basicIdent").querySelector("pre")
+const auditRatioEl = document.querySelector("#auditRatio").querySelector("pre")
+const xpAmountEl = document.querySelector("#xpAmount").querySelector("pre")
+const userLevelEl = document.querySelector("#userLevel").querySelector("pre")
+const auditsEl = document.querySelector("#audits").querySelector("pre")
+const skillsEl = document.querySelector("#skills").querySelector("pre")
 
 async function signIn(username_email, password) {
   const basicCredentials = Lib.encodeBase64(`${username_email}:${password}`)
@@ -49,7 +57,7 @@ async function graphqlRequest(query, variables = {}) {
     throw new Error("the server returned an invalid response")
   }
   if (result.errors?.length) {
-    throw new Error(data.errors.map(e=>e.message).join("; "))
+    throw new Error(result.errors.map(e=>e.message).join("; "))
   }
   return result.data
 }
@@ -63,36 +71,118 @@ form.addEventListener("submit", async (event) => {
   const password = formData.get("password")
   try {
     await signIn(username_email, password)
-    statusEl.textContent = "logged in"
     form.hidden = true
-    loginButton.disabled = true
-    logoutButton.hidden = false
-    try {
-      // make sure there is no bearer or whitespaces
-      jwt = jwt.trim().replace(/^Bearer\s+/i, "");
-      const header = Lib.jwtDecode(jwt, { header: true })
-      const payload = Lib.jwtDecode(jwt)
+    mainEl.hidden = false
+    statusEl.textContent = "logged in"
 
-      jwtEl.textContent =
-        "jwt Header:\n" + JSON.stringify(header, null, 2) +
-        "\n\njwt Payload:\n" + JSON.stringify(payload, null, 2);
-    } catch (decodeError) {
-      jwtEl.textContent = `Could not decode token: ${decodeError.message}`;
-    }
+    const header = JSON.stringify(Lib.jwtDecode(jwt, { header: true }), null, 2)
+    const payload = JSON.stringify(Lib.jwtDecode(jwt), null, 2)
+    jwtEl.textContent = "jwt header:\n" + header + "\njwt payload:\n" + payload
+
+    await getData()
   } catch (error) {
+    form.hidden = false
     form.reset()
+    mainEl.hidden = true
     statusEl.textContent = error.message
   }
 })
 
-logoutButton.addEventListener("click", () => {
+logoutBtn.addEventListener("click", () => {
   jwt = null
   jwtEl.textContent = ""
-  logoutButton.hidden = true
-  statusEl.textContent = "logged out"
-  form.reset()
   form.hidden = false
-  profile.hidden = true
-  loginButton.disabled = false
+  form.reset()
+  mainEl.hidden = true
+  statusEl.textContent = "logged out"
 })
 
+const getData= async () => {
+  const query = `
+query Data {
+  basicIdent: user {
+    id
+    email
+    firstName
+    lastName
+  }
+  auditRatio: user {
+    auditRatio
+  }
+  xpAmount: transaction_aggregate(where: {type: {_eq: "xp"}}) {
+    aggregate {
+      sum {
+        amount
+      }
+    }
+  }
+  userLevel: transaction(
+    where: {type: {_eq: "level"}},
+    order_by: {createdAt: desc},
+    limit: 1
+  ){
+    type
+    amount
+  }
+  skills: transaction(
+    where: {type: {_like: "skill_%"}},
+    order_by: {createdAt: desc}
+  ){
+    type
+    amount
+  }
+}
+`
+  let user_id = null
+  const data = await graphqlRequest(query)
+  if (!data) {
+    throw new Error('Empty data from graphql request')
+  }
+  basicIdentEl.textContent = JSON.stringify(data.basicIdent[0], null, 2)
+  user_id = data.basicIdent[0].id
+  auditRatioEl.textContent = JSON.stringify(data.auditRatio[0], null, 2)
+  xpAmountEl.textContent = JSON.stringify(data.xpAmount[0], null, 2)
+  userLevelEl.textContent = JSON.stringify(data.userLevel[0], null, 2)
+
+  const seen = new Set();
+  const skills = data.skills
+    .filter(({ type }) => {
+      if (seen.has(type)) return false;
+      seen.add(type);
+      return true;
+    })
+    .map(({ type, amount }) => ({ type, amount }))
+  skillsEl.textContent = JSON.stringify(skills, null, 2)
+
+  if (!user_id) {
+    throw new Error("user_id must not be null")
+  }
+
+  const queryAudits = `
+query getAudits($userid: Int!) {
+  audits: audit(
+    where: {
+      auditorId: {_eq: $userid},
+      auditedAt: {_is_null: false}
+  }) {
+    auditedAt
+    closureType
+    id
+    group {
+      object {
+        name
+      }
+    }
+  }
+}
+`
+  const dataAudits = await graphqlRequest(queryAudits, { "userid": user_id })
+  if (!dataAudits) {
+    throw new Error('Empty data from graphql request')
+  }
+  const auditProjectName = dataAudits.audits.map(item => [item.auditedAt, item.group.object.name])
+  const sortedDescDate = auditProjectName.sort((a, b) => b[0].localeCompare(a[0])
+  )
+  // auditsEl.textContent = JSON.stringify(dataAudits.audits, null, 2)
+  auditsEl.textContent = JSON.stringify(sortedDescDate, null, 2)
+}
