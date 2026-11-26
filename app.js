@@ -176,13 +176,15 @@ query getAudits($userid: Int!) {
   }
 }
 `
-  const dataAudits = await graphqlRequest(queryAudits, { "userid": user_id })
-  if (!dataAudits) {
+  const queryAuditsResult = await graphqlRequest(queryAudits, { "userid": user_id })
+  if (!queryAuditsResult) {
     throw new Error('Empty data from graphql request')
   }
-  const auditProjectName = dataAudits.audits.map(item => [item.auditedAt, item.group.object.name])
-  const sortedDescDate = auditProjectName.sort((a, b) => b[0].localeCompare(a[0])
-  )
+  const sortedAuditResults = queryAuditsResult.audits
+    .sort((a, b) => (b.auditedAt).localeCompare(a.auditedAt))
+    .map(item => ({"name": item.group.object.name, "type": item.closureType}))
+  // const auditProjectName = sortedDataAudits.audits.map(item => item.group.object.name)
+  // const sortedDescDate = auditProjectName.sort((a, b) => b[0].localeCompare(a[0])
   // auditsEl.textContent = JSON.stringify(dataAudits.audits, null, 2)
-  auditsEl.textContent = JSON.stringify(sortedDescDate, null, 2)
+  auditsEl.textContent = JSON.stringify(sortedAuditResults, null, 2)
 }
