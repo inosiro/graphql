@@ -19,6 +19,9 @@ const userLevelEl = document.querySelector("#userLevel").querySelector("pre")
 const auditsEl = document.querySelector("#audits").querySelector("pre")
 const skillsEl = document.querySelector("#skills").querySelector("pre")
 
+const chart1El = document.querySelector("#chart1")
+const chart2El = document.querySelector("#chart2")
+
 async function signIn(username_email, password) {
   const basicCredentials = Lib.encodeBase64(`${username_email}:${password}`)
   const response = await fetch(AUTH_URL, {
@@ -80,6 +83,8 @@ form.addEventListener("submit", async (event) => {
     jwtEl.textContent = "jwt header:\n" + header + "\njwt payload:\n" + payload
 
     await getData()
+    await plotXP()
+    await plotAuditRatio()
   } catch (error) {
     form.hidden = false
     form.reset()
@@ -97,7 +102,90 @@ logoutBtn.addEventListener("click", () => {
   statusEl.textContent = "logged out"
 })
 
-const getData= async () => {
+const plotAuditRatio = async () => {
+  const queryAudits = `
+query getAudits {
+  xps: transaction(where: {_or: [
+    {type: {_eq: "down"}}
+    {type: {_eq: "up"}}
+  ]}) {
+    createdAt
+    amount
+    type
+  }
+}`
+  const result = await graphqlRequest(queryAudits)
+  if (!result) {
+    throw new Error('Empty data from graphql request')
+  }
+
+  // aggregate by day
+  const daily = new Map()
+
+  for (const tx of result.xps) {
+    const day = tx.createdAt.slice(0, 10)
+
+    if (!daily.has(day)) {
+      daily.set(day, { up: 0, down: 0 })
+    }
+
+    const d = daily.get(day)
+
+    if (tx.type === "up") {
+      d.up += tx.amount
+    } else {
+      d.down += tx.amount
+    }
+  }
+
+  let totalUp = 0;
+  let totalDown = 0;
+
+  const dailyRatioHistory = [...daily.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, values]) => {
+      totalUp += values.up;
+      totalDown += values.down;
+
+      return {
+        date: new Date(day),
+        value: totalUp / totalDown,
+      }
+    })
+
+  Lib.svgTimeseriesPlot(dailyRatioHistory, chart2El, false, "audit ratio", true)
+}
+
+const plotXP = async () => {
+  const queryXP = `
+query Data {
+xps: transaction(where: {_and: [
+  {type: {_eq: "xp"}}
+    {_or: [
+      {path: {_nlike: "%piscine%"}}
+      {_and: [
+        {path: {_like: "%piscine%"}}
+        {object: {attrs: {_has_key: "capacity"}}}
+      ]}
+    ]}]},
+    order_by: {createdAt: desc}
+  ) {
+    createdAt
+    amount
+  }
+}`
+  const result = await graphqlRequest(queryXP)
+  if (!result) {
+    throw new Error('Empty data from graphql request')
+  }
+  const data = result.xps
+    .map(item => ({ date: new Date(item.createdAt), value: item.amount }))
+    .sort((a, b) => a.date - b.date)
+
+  Lib.svgTimeseriesPlot(data, chart1El, true, "xp (cumulative)")
+}
+
+const getData = async () => {
   const query = `
 query Data {
   basicIdent: user {
@@ -183,8 +271,6 @@ query getAudits($userid: Int!) {
   const sortedAuditResults = queryAuditsResult.audits
     .sort((a, b) => (b.auditedAt).localeCompare(a.auditedAt))
     .map(item => ({"name": item.group.object.name, "type": item.closureType}))
-  // const auditProjectName = sortedDataAudits.audits.map(item => item.group.object.name)
-  // const sortedDescDate = auditProjectName.sort((a, b) => b[0].localeCompare(a[0])
-  // auditsEl.textContent = JSON.stringify(dataAudits.audits, null, 2)
   auditsEl.textContent = JSON.stringify(sortedAuditResults, null, 2)
 }
+
