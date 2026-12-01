@@ -1,6 +1,6 @@
 import { el, kvList, statList, skillList, auditList, jwtBlock, jwtStamps } from "./render.js"
 import { svgTimeseriesPlot } from "./plots.js"
-import { QUERY_XP, QUERY_AUDIT_RATIO, QUERY_DASHBOARD, QUERY_AUDITS, QUERY_COHORT } from "./queries.js"
+import { setToken, fetchDashboard, fetchCohort, fetchXpHistory, fetchAuditRatioHistory, fetchAudits } from "./queries.js"
 
 /**
  * Thrown when a JWT cannot be decoded.
@@ -81,7 +81,6 @@ const encodeBase64 = (utf8_text) => {
   return btoa(binary)
 }
 
-const GRAPHQL_URL = "https://platform.zone01.gr/api/graphql-engine/v1/graphql"
 const AUTH_URL = "https://platform.zone01.gr/api/auth/signin"
 let jwt = null // kept in memory, lost when the page is refreshed
 
@@ -121,34 +120,10 @@ async function signIn(username_email, password) {
   }
 }
 
-async function graphqlRequest(query, variables = {}) {
-  const response = await fetch(GRAPHQL_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${jwt}`
-    },
-    body: JSON.stringify({ query, variables })
-  })
-  const result = await response.json().catch(()=>null)
-  if (!response.ok) {
-    const message = result?.errors?.map(error => error.message).join("; ") ||
-                    result?.message ||
-                    `graphql request failed: ${response.status}`;
-    throw new Error(message)
-  }
-  if (!result) {
-    throw new Error("the server returned an invalid response")
-  }
-  if (result.errors?.length) {
-    throw new Error(result.errors.map(e=>e.message).join("; "))
-  }
-  return result.data
-}
-
 form.addEventListener("submit", async (event) => {
   event.preventDefault()
   jwt = null
+  setToken(null)
   clearCohort()
 
   const formData = new FormData(form)
@@ -156,6 +131,7 @@ form.addEventListener("submit", async (event) => {
   const password = formData.get("password")
   try {
     await signIn(username_email, password)
+    setToken(jwt)
     form.hidden = true
     mainEl.hidden = false
 
@@ -188,7 +164,7 @@ form.addEventListener("submit", async (event) => {
       jwtBlock("payload", payload, "pink"),
     )
 
-    await getData()
+    await renderDashboard()
     await loadCohort()
     await plotXP()
     await plotAuditRatio()
@@ -202,6 +178,7 @@ form.addEventListener("submit", async (event) => {
 
 logoutBtn.addEventListener("click", () => {
   jwt = null
+  setToken(null)
   clearCohort()
   jwtEl.classList.remove("open")
   jwtEl.replaceChildren()
@@ -212,128 +189,46 @@ logoutBtn.addEventListener("click", () => {
 })
 
 const plotAuditRatio = async () => {
-  const result = await graphqlRequest(QUERY_AUDIT_RATIO)
-  if (!result) {
-    throw new Error('Empty data from graphql request')
-  }
-
-  // aggregate by day
-  const daily = new Map()
-
-  for (const tx of result.xps ?? []) {
-    const day = tx.createdAt.slice(0, 10)
-
-    if (!daily.has(day)) {
-      daily.set(day, { up: 0, down: 0 })
-    }
-
-    const d = daily.get(day)
-
-    if (tx.type === "up") {
-      d.up += tx.amount
-    } else {
-      d.down += tx.amount
-    }
-  }
-
-  let totalUp = 0;
-  let totalDown = 0;
-
-  const dailyRatioHistory = [...daily.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([day, values]) => {
-      totalUp += values.up;
-      totalDown += values.down;
-
-      return {
-        date: new Date(day),
-        value: totalUp / totalDown,
-      }
-    })
-    // days before the first "down" transaction have no finite ratio — drop
-    // them; if none are left the panel stays empty and CSS hides it
-    .filter(({ value }) => Number.isFinite(value))
-
-  svgTimeseriesPlot(dailyRatioHistory, chart2El, false, "audit ratio", true)
+  svgTimeseriesPlot(await fetchAuditRatioHistory(), chart2El, false, "audit ratio", true)
 }
 
 const plotXP = async () => {
-  const result = await graphqlRequest(QUERY_XP)
-  if (!result) {
-    throw new Error('Empty data from graphql request')
-  }
-  const data = (result.xps ?? [])
-    .map(item => ({ date: new Date(item.createdAt), value: item.amount }))
-    .sort((a, b) => a.date - b.date)
-
-  svgTimeseriesPlot(data, chart1El, true, "xp (cumulative)", false)
+  svgTimeseriesPlot(await fetchXpHistory(), chart1El, true, "xp (cumulative)", false)
 }
 
-const getData = async () => {
-  let user_id = null
-  const data = await graphqlRequest(QUERY_DASHBOARD)
-  if (!data) {
-    throw new Error('Empty data from graphql request')
-  }
-  const user = data.basicIdent?.[0]
+const renderDashboard = async () => {
+  const { user, userId, auditRatio, xpSum, level, skills } = await fetchDashboard()
   basicIdentEl.replaceChildren(kvList(Object.entries(user ?? {})))
-  user_id = user?.id ?? null
 
   // no ratio → render nothing: the empty mount makes CSS hide the card
-  const ratio = data.auditRatio?.[0]?.auditRatio
-  if (ratio != null) {
-    auditRatioEl.replaceChildren(statList("audit ratio", Number(ratio).toFixed(2)))
+  if (auditRatio != null) {
+    auditRatioEl.replaceChildren(statList("audit ratio", Number(auditRatio).toFixed(2)))
   }
 
-  // the fork returns aggregate root fields as an object, not a list like user
-  const agg = data.xpAmount?.[0] ?? data.xpAmount
-  const xpSum = agg?.aggregate?.sum?.amount
   if (xpSum != null) {
     xpAmountEl.replaceChildren(statList("total xp", Math.round(xpSum).toLocaleString("en-US")))
   }
 
-  const level = data.userLevel?.[0]?.amount
   if (level != null) {
     userLevelEl.replaceChildren(statList("level", level))
   }
 
-  const seen = new Set();
-  const skills = (data.skills ?? [])
-    .filter(({ type }) => {
-      if (seen.has(type)) return false;
-      seen.add(type);
-      return true;
-    })
-    .map(({ type, amount }) => ({ type, amount }))
   // the mount div is the grid itself: flatten skillList's rows into it
   skillsEl.replaceChildren(...skillList(skills).children)
 
-  if (!user_id) {
+  if (!userId) {
     throw new Error("user_id must not be null")
   }
 
-  const queryAuditsResult = await graphqlRequest(QUERY_AUDITS, { "userid": user_id })
-  if (!queryAuditsResult) {
-    throw new Error('Empty data from graphql request')
-  }
-  const sortedAuditResults = (queryAuditsResult.audits ?? [])
-    .sort((a, b) => (b.auditedAt).localeCompare(a.auditedAt))
-    .map(item => ({"name": item.group.object.name, "type": item.closureType}))
-  // the mount div is the grid itself: flatten auditList's rows into it —
-  // a nested kvList would trap the grid in the mount's first column
-  auditsEl.replaceChildren(...auditList(sortedAuditResults).children)
+  // same flattening for audits: auditList's rows become the grid cells
+  auditsEl.replaceChildren(...auditList(await fetchAudits(userId)).children)
 }
 
 const clearCohort = () => mastheadEl.querySelector(".mastheadMeta")?.remove()
 
 const loadCohort = async () => {
-  const data = await graphqlRequest(QUERY_COHORT)
-  if (!data) {
-    throw new Error('Empty data from graphql request')
-  }
-  const { campus, labels } = data.cohort?.[0] ?? {}
-  const parts = [campus, ...(labels ?? []).map(({ labelName }) => labelName)]
-    .filter(Boolean)
+  const { campus, labels } = await fetchCohort()
+  const parts = [campus, ...labels].filter(Boolean)
   if (!parts.length) return
   mastheadEl.append(el("span", "mastheadMeta", ` ·· ${parts.join(" ·· ")}`))
 }

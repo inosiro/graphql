@@ -299,52 +299,60 @@ button:active {
   overflow-wrap: anywhere;
 }
 
-/* audits done: mini-cell grid — name truncates, sticker below.
-   minmax(0, 1fr) + min-width: 0 pin every cell to its exact 1fr share: a
-   bare 1fr track grows to the sticker's min-content ("SUCCEEDED" can't
-   wrap), which at 8-up is wider than the share and pushed the last column
-   out past the card's right border */
+/* audits done: one cell per audit — a two-line name block, one captain
+   line, sticker pinned to the cell bottom. The list is a fluid auto-fill
+   grid: 200px tracks make four equal cells at 1280; a short last row keeps
+   the cell width, so it stays left-aligned. Nothing leaves the dashed
+   border: the name clamps to two lines and the handle to one, both with
+   title tooltips; the sticker never shrinks */
 #audits .kvList {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 0.7rem;
 }
 #audits .kv.audit {
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.45rem;
+  justify-content: flex-start;
+  gap: 0.35rem;
   padding: 0.5rem 0.55rem;
   border: 2px dashed rgba(17, 17, 17, 0.35);
   min-width: 0;
 }
-#audits .kv.audit .k {
+/* name block: exactly two lines tall — short names still reserve both,
+   longer names ellipsize after line two (title carries the full name) */
+#audits .kv.audit .auditName {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.9em;
   max-width: 100%;
 }
-/* the sticker never leaves its cell: capped to the cell's content box it
-   wraps instead of overhanging (only the 555-560px sliver has cells this
-   narrow); wide 8-up cells drop the cap and shrink the type instead */
+/* captain: same display format as the project name, accent colour, one
+   line that ellipsizes when the login is longer than the cell */
+#audits .kv.audit .auditCaptain {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--paper);
+}
 #audits .badge {
+  flex: 0 0 auto;
+  margin-top: auto;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
 
-/* audits done is the tallest stat card: the card takes extra grid columns
-   and its mini-cells multiply — 4-up from 2 grid columns (561px),
-   8-up from 3 grid columns (853px, like the full-page screenshot); a span
-   must never exceed the grid's real column count or it forces an implicit
-   column */
+/* the audits card is three normal cards wide at most: the page grid fits
+   2 columns from 561px and 3 from 853px (240px tracks + 2rem gaps), so the
+   span steps 1 → 2 → 3 and never forces an implicit column */
 @media (min-width: 561px) {
   #audits { grid-column: span 2; }
-  #audits .kvList { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (min-width: 853px) {
   #audits { grid-column: span 3; }
-  #audits .kvList { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-  /* 8 tracks are ~85px: the 9px sticker's min-content outgrew the cell's
-     content box, so the type steps down and the cell pads tighter — the
-     sticker keeps one line and stays inside its dashed border */
-  #audits .kv.audit { padding: 0.5rem 0.35rem; }
-  #audits .badge { font-size: 8px; letter-spacing: 0.5px; }
 }
 
 /* nested-object rows (jwt claims): key chip on top, pretty JSON in a

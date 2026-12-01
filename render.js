@@ -43,12 +43,19 @@ export const statList = (key, value) => {
   return list
 }
 
-// named audits with a result sticker
+// named audits: one cell per audit, three left-aligned lines —
+// project name, @captain, result sticker
 export const auditList = (items) => {
   const list = el("div", "kvList")
-  for (const { name, type } of items) {
+  for (const { name, captain, type } of items) {
     const row = el("div", "kv audit")
-    row.append(el("span", "k", name),
+    const nameEl = el("span", "k auditName", name)
+    nameEl.title = name // full text: the cell clamps to two lines
+    const handle = el("span", "k auditCaptain", `@${captain}`)
+    handle.title = captain
+    row.append(
+      nameEl,
+      handle,
       el("span", `badge ${/fail|error/i.test(type) ? "bad" : "good"}`, type))
     list.append(row)
   }
