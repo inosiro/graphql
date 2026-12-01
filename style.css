@@ -1,7 +1,560 @@
-body {
-  background-color: #202020;
-  color: #ccc;
-}
-/* section { margin-top: 2rem; } */
-/* svg { width: 100%; height: auto; border: 1px solid #ddd; } */
+/* ── neobrutalism ─────────────────────────────────────────────── */
 
+:root {
+  --ink: #111111;
+  --paper: #fdf6ec;
+  --yellow: #ffe600;
+  --pink: #ff5d8f;
+  --cyan: #00e5ff;
+  --lime: #a6ff00;
+  --purple: #c4a1ff;
+  --orange: #ff9f1c;
+  --display: "Archivo Black", "Arial Black", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --shadow: 6px 6px 0 var(--ink);
+}
+
+* { box-sizing: border-box; }
+
+/* any display value we set below would beat the UA [hidden] rule */
+[hidden] { display: none !important; }
+
+::selection { background: var(--yellow); color: var(--ink); }
+
+:focus-visible { outline: 4px dashed var(--ink); outline-offset: 3px; }
+
+/* fixed minimum canvas 480x640: smaller viewports get scrollbars instead
+   of a crushed layout (media queries still measure the real viewport) */
+body {
+  min-width: 480px;
+  min-height: 640px;
+  margin: 0;
+  padding: 0 clamp(1rem, 4vw, 3rem) 4rem;
+  background-color: var(--paper);
+  background-image: radial-gradient(rgba(17, 17, 17, 0.14) 1.1px, transparent 1.4px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: Arial, "Helvetica Neue", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+/* ticker banner */
+body::before {
+  content: "ZONE01 ·· XP ·· AUDITS ·· SKILLS";
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 calc(clamp(1rem, 4vw, 3rem) * -1) 2.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* ── login card ───────────────────────────────────────────────── */
+
+#loginForm {
+  max-width: 440px;
+  margin: 8vh auto 2rem;
+  padding: 2.2rem 2rem 2.4rem;
+  background: var(--yellow);
+  background-image: repeating-linear-gradient(-45deg,
+    transparent 0 14px, rgba(17, 17, 17, 0.05) 14px 16px);
+  border: 4px solid var(--ink);
+  box-shadow: 10px 10px 0 var(--ink);
+  rotate: -1.2deg;
+}
+
+#loginForm br { display: none; }
+
+#loginForm label {
+  display: block;
+  margin: 1.2rem 0 0.35rem;
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+#loginForm label:first-of-type { margin-top: 0; }
+
+#loginForm input {
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 3px solid var(--ink);
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+/* ── buttons ──────────────────────────────────────────────────── */
+
+button {
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  padding: 0.8em 1.6em;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+button:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+button:active {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+#loginBtn { width: 100%; margin-top: 1.8rem; background: #fff; }
+#logoutBtn { background: var(--pink); }
+
+/* ── status bar ───────────────────────────────────────────────── */
+
+#status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.2rem;
+  max-width: 760px;
+  margin: 0 auto 1.5rem;
+  padding: 0.9rem 1.2rem;
+  background: var(--ink);
+  color: var(--paper);
+  border: 4px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--pink);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+#status:not(:empty) {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* login facts + token toggle on the bar */
+.statusStamps { color: rgba(253, 246, 236, 0.72); }
+
+.statusToggle {
+  margin-left: auto;
+  padding: 0.45em 1em;
+  font-size: 11px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--paper);
+}
+.statusToggle:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--paper);
+}
+.statusToggle:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--paper);
+}
+
+/* empty status bar collapses to nothing */
+#status:empty {
+  padding: 0;
+  margin: 0 auto;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* ── dashboard grid ───────────────────────────────────────────── */
+
+#main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 2rem;
+  align-items: start;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+#logoutBtn {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+/* stat cards */
+#main > section[id] {
+  padding: 1.4rem 1.2rem 1.6rem;
+  border: 4px solid var(--ink);
+  box-shadow: var(--shadow);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+#main > section[id]:nth-of-type(odd)  { rotate: -0.5deg; }
+#main > section[id]:nth-of-type(even) { rotate: 0.5deg; }
+
+#main > section[id]:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+/* label chip, text comes from each card's --label */
+#main > section[id]::before {
+  content: var(--label);
+  display: inline-block;
+  margin-bottom: 1rem;
+  padding: 0.25rem 0.8rem;
+  background: #fff;
+  border: 3px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  rotate: -1deg;
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+#basicIdent { --label: "identity";   background: var(--purple); }
+#auditRatio { --label: "audit ratio"; background: var(--cyan); }
+#xpAmount   { --label: "total xp";   background: var(--lime); }
+#userLevel  { --label: "level";      background: var(--orange); }
+#audits     { --label: "audits done"; background: var(--pink); }
+#skills     { --label: "skills";     background: var(--yellow); }
+
+/* a card with nothing to show vanishes: its mount list is empty when the
+   data is missing (stats render nothing) or the list is empty (audits,
+   skills), same for a chart panel with no plot */
+#main > section[id]:has(.kvList:empty),
+#main > section:has(#chart1:empty),
+#main > section:has(#chart2:empty) {
+  display: none;
+}
+
+/* ── key-value rows ───────────────────────────────────────────── */
+
+.kvList { min-width: 0; }
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 2px dashed rgba(17, 17, 17, 0.35);
+}
+
+.kv:last-child { border-bottom: 0; }
+
+.kv .k {
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  overflow-wrap: anywhere;
+}
+
+.kv .v {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* single-stat cards: poster-size value (the label lives in the chip) */
+.kv.big { display: block; }
+.kv.big .k {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.kv.big .v {
+  display: block;
+  font-family: var(--display);
+  font-size: 28px;
+  line-height: 1.15;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* audits done: mini-cell grid — name truncates, sticker below.
+   minmax(0, 1fr) + min-width: 0 pin every cell to its exact 1fr share: a
+   bare 1fr track grows to the sticker's min-content ("SUCCEEDED" can't
+   wrap), which at 8-up is wider than the share and pushed the last column
+   out past the card's right border */
+#audits .kvList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+#audits .kv.audit {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.5rem 0.55rem;
+  border: 2px dashed rgba(17, 17, 17, 0.35);
+  min-width: 0;
+}
+#audits .kv.audit .k {
+  max-width: 100%;
+}
+/* the sticker never leaves its cell: capped to the cell's content box it
+   wraps instead of overhanging (only the 555-560px sliver has cells this
+   narrow); wide 8-up cells drop the cap and shrink the type instead */
+#audits .badge {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* audits done is the tallest stat card: the card takes extra grid columns
+   and its mini-cells multiply — 4-up from 2 grid columns (561px),
+   8-up from 3 grid columns (853px, like the full-page screenshot); a span
+   must never exceed the grid's real column count or it forces an implicit
+   column */
+@media (min-width: 561px) {
+  #audits { grid-column: span 2; }
+  #audits .kvList { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 853px) {
+  #audits { grid-column: span 3; }
+  #audits .kvList { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  /* 8 tracks are ~85px: the 9px sticker's min-content outgrew the cell's
+     content box, so the type steps down and the cell pads tighter — the
+     sticker keeps one line and stays inside its dashed border */
+  #audits .kv.audit { padding: 0.5rem 0.35rem; }
+  #audits .badge { font-size: 8px; letter-spacing: 0.5px; }
+}
+
+/* nested-object rows (jwt claims): key chip on top, pretty JSON in a
+   dashed panel — reads as a different layout from the column-split rows */
+.kv.split {
+  display: block;
+}
+.kv.split .k {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  background: var(--cyan);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  rotate: -1deg;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+.kv.split .v {
+  display: block;
+  margin-top: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  background: #fff;
+  border: 2px dashed var(--ink);
+  text-align: left;
+  white-space: pre-wrap;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.badge {
+  font-family: var(--display);
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 0.25em 0.6em;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.badge.good { background: var(--lime); }
+.badge.bad  { background: var(--pink); }
+
+/* skill meters */
+.skillRow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 2px dashed rgba(17, 17, 17, 0.35);
+}
+.skillRow:last-child { border-bottom: 0; }
+.skillRow .k {
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.skillRow .v {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bar {
+  height: 16px;
+  border: 3px solid var(--ink);
+  background: #fff;
+}
+.bar .fill { height: 100%; background: var(--ink); }
+
+/* jwt dropdown panel: white card like the stat cards, header/payload blocks */
+#jwt {
+  display: none;
+  max-width: 760px;
+  margin: 0 auto 1.5rem;
+  padding: 1.4rem 1.2rem 1.6rem;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  box-shadow: var(--shadow);
+}
+
+#jwt.open {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 2rem;
+  align-items: start;
+  margin-top: -1.1rem; /* tuck under the bar: cancels most of its 1.5rem margin */
+}
+
+/* titled key-value blocks (header / payload) */
+.jwtBlock { min-width: 0; }
+
+.chip {
+  display: inline-block;
+  margin-bottom: 0.7rem;
+  padding: 0.25rem 0.8rem;
+  border: 3px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  rotate: -1deg;
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+.chip.lime { background: var(--lime); }
+.chip.pink { background: var(--pink); }
+
+/* chart panels: black cards, so the svg's own #888/#ccc marks stay readable */
+#main > section:nth-of-type(7),
+#main > section:nth-of-type(8) {
+  grid-column: 1 / -1;
+  padding: 1.5rem 1.5rem 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  border: 4px solid var(--ink);
+  box-shadow: 10px 10px 0 var(--cyan);
+}
+
+#main > section:nth-of-type(8) { box-shadow: 10px 10px 0 var(--pink); }
+
+/* graph-paper plot panels: the new svg markup (.nb-plot) swaps the black
+   wall for paper + a grid + a black keyline under the curve; the old
+   inline-coloured svg (tab that has not reloaded yet) keeps the black card */
+#main > section:nth-of-type(7):has(.nb-plot),
+#main > section:nth-of-type(8):has(.nb-plot) {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+#main > section:nth-of-type(7):has(.nb-plot) h2,
+#main > section:nth-of-type(8):has(.nb-plot) h2 {
+  border-color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+#main > section:has(.nb-plot) svg {
+  --nb-ink: var(--ink);      /* axes + ticks */
+  --nb-muted: #46413a;       /* tick labels */
+  --nb-outline: var(--ink);  /* keyline under the accent curve */
+}
+
+#main > section:has(.nb-plot) .nb-grid-fill { display: block; }
+#main > section:has(.nb-plot) .nb-hatch { opacity: 0.9; }
+
+#main h2 {
+  display: inline-block;
+  margin: 0 0 1.2rem;
+  padding: 0.3em 0.8em;
+  background: var(--lime);
+  color: var(--ink);
+  border: 3px solid #fff;
+  box-shadow: 4px 4px 0 #fff;
+  rotate: -1deg;
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+/* chart plot internals: lib.js emits classes only; the palette lives here.
+   --nb-outline is the keyline under the curve: transparent on the black
+   panel, ink on the paper panel (see the graph-paper block above) */
+#chart1 svg, #chart2 svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  --nb-ink: #f5f0e6;      /* axes + ticks */
+  --nb-muted: #b9b3a8;    /* tick labels */
+  --nb-outline: transparent;
+}
+
+#chart1 { --nb-accent: var(--yellow); }
+#chart2 { --nb-accent: var(--cyan); }
+
+.nb-grid-fill { display: none; }
+.nb-grid-line { fill: none; stroke: var(--nb-grid, rgba(17, 17, 17, 0.1)); stroke-width: 1; }
+.nb-hatch { stroke: var(--nb-accent); stroke-width: 2.5; opacity: 0.5; }
+.nb-axis { stroke: var(--nb-ink); stroke-width: 2; }
+.nb-label {
+  fill: var(--nb-muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.nb-curve, .nb-curve-outline {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.nb-curve-outline { stroke: var(--nb-outline); stroke-width: 5; }
+.nb-curve { stroke: var(--nb-accent); stroke-width: 2; }
+.nb-ref { stroke: var(--pink); stroke-width: 2; stroke-dasharray: 7 6; }
+.nb-badge { fill: var(--nb-accent); }
+.nb-badge-text { fill: #111; font-family: var(--mono); font-size: 10px; font-weight: 900; }
+
+/* ── small screens ────────────────────────────────────────────── */
+
+@media (max-width: 560px) {
+  #loginForm,
+  #main > section[id] { rotate: 0deg; }
+  #main { gap: 1.4rem; }
+  body::before { letter-spacing: 2px; }
+  .kv.big .v { font-size: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button, #main > section[id] { transition: none; }
+}

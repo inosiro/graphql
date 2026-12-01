@@ -12,12 +12,12 @@ const jwtEl = document.querySelector("#jwt")
 
 const mainEl = document.querySelector("#main")
 const logoutBtn = document.querySelector("#logoutBtn")
-const basicIdentEl = document.querySelector("#basicIdent").querySelector("pre")
-const auditRatioEl = document.querySelector("#auditRatio").querySelector("pre")
-const xpAmountEl = document.querySelector("#xpAmount").querySelector("pre")
-const userLevelEl = document.querySelector("#userLevel").querySelector("pre")
-const auditsEl = document.querySelector("#audits").querySelector("pre")
-const skillsEl = document.querySelector("#skills").querySelector("pre")
+const basicIdentEl = document.querySelector("#basicIdent .kvList")
+const auditRatioEl = document.querySelector("#auditRatio .kvList")
+const xpAmountEl = document.querySelector("#xpAmount .kvList")
+const userLevelEl = document.querySelector("#userLevel .kvList")
+const auditsEl = document.querySelector("#audits .kvList")
+const skillsEl = document.querySelector("#skills .kvList")
 
 const chart1El = document.querySelector("#chart1")
 const chart2El = document.querySelector("#chart2")
@@ -76,11 +76,35 @@ form.addEventListener("submit", async (event) => {
     await signIn(username_email, password)
     form.hidden = true
     mainEl.hidden = false
-    statusEl.textContent = "logged in"
 
-    const header = JSON.stringify(Lib.jwtDecode(jwt, { header: true }), null, 2)
-    const payload = JSON.stringify(Lib.jwtDecode(jwt), null, 2)
-    jwtEl.textContent = "jwt header:\n" + header + "\njwt payload:\n" + payload
+    const header = Lib.jwtDecode(jwt, { header: true })
+    const payload = Lib.jwtDecode(jwt)
+
+    // status bar: message + login facts + token toggle for the dropdown panel
+    const toggle = document.createElement("button")
+    toggle.type = "button"
+    toggle.className = "statusToggle"
+    toggle.textContent = "token ▾"
+    toggle.setAttribute("aria-controls", "jwt")
+    toggle.setAttribute("aria-expanded", "false")
+    toggle.addEventListener("click", () => {
+      const open = jwtEl.classList.toggle("open")
+      toggle.textContent = open ? "token ▴" : "token ▾"
+      toggle.setAttribute("aria-expanded", String(open))
+    })
+
+    const stamps = Lib.jwtStamps(header, payload)
+    statusEl.replaceChildren(
+      Lib.el("span", "statusMsg", "logged in"),
+      ...(stamps.length ? [Lib.el("span", "statusStamps", stamps.join(" · "))] : []),
+      toggle,
+    )
+
+    jwtEl.classList.remove("open")
+    jwtEl.replaceChildren(
+      Lib.jwtBlock("header", header, "lime"),
+      Lib.jwtBlock("payload", payload, "pink"),
+    )
 
     await getData()
     await plotXP()
@@ -95,7 +119,8 @@ form.addEventListener("submit", async (event) => {
 
 logoutBtn.addEventListener("click", () => {
   jwt = null
-  jwtEl.textContent = ""
+  jwtEl.classList.remove("open")
+  jwtEl.replaceChildren()
   form.hidden = false
   form.reset()
   mainEl.hidden = true
@@ -122,7 +147,7 @@ query getAudits {
   // aggregate by day
   const daily = new Map()
 
-  for (const tx of result.xps) {
+  for (const tx of result.xps ?? []) {
     const day = tx.createdAt.slice(0, 10)
 
     if (!daily.has(day)) {
@@ -152,37 +177,41 @@ query getAudits {
         value: totalUp / totalDown,
       }
     })
+    // days before the first "down" transaction have no finite ratio — drop
+    // them; if none are left the panel stays empty and CSS hides it
+    .filter(({ value }) => Number.isFinite(value))
 
   Lib.svgTimeseriesPlot(dailyRatioHistory, chart2El, false, "audit ratio", true)
 }
 
 const plotXP = async () => {
-  const queryXP = `
-query Data {
-xps: transaction(where: {_and: [
-  {type: {_eq: "xp"}}
-    {_or: [
-      {path: {_nlike: "%piscine%"}}
-      {_and: [
-        {path: {_like: "%piscine%"}}
-        {object: {attrs: {_has_key: "capacity"}}}
-      ]}
-    ]}]},
-    order_by: {createdAt: desc}
-  ) {
-    createdAt
-    amount
-  }
-}`
+const queryXP = `
+ query Data {
+ xps: transaction(where: {_and: [
+{type: {_eq: "xp"}}
+  {_or: [
+    {path: {_nlike: "%piscine%"}}
+    {_and: [
+      {path: {_like: "%piscine%"}}
+      {object: {attrs: {_has_key: "capacity"}}}
+    ]}
+  ]}]},
+  order_by: {createdAt: desc}
+) {
+  createdAt
+  amount
+}
+ }`
+
   const result = await graphqlRequest(queryXP)
   if (!result) {
     throw new Error('Empty data from graphql request')
   }
-  const data = result.xps
+  const data = (result.xps ?? [])
     .map(item => ({ date: new Date(item.createdAt), value: item.amount }))
     .sort((a, b) => a.date - b.date)
 
-  Lib.svgTimeseriesPlot(data, chart1El, true, "xp (cumulative)")
+  Lib.svgTimeseriesPlot(data, chart1El, true, "xp (cumulative)", false)
 }
 
 const getData = async () => {
@@ -197,7 +226,17 @@ query Data {
   auditRatio: user {
     auditRatio
   }
-  xpAmount: transaction_aggregate(where: {type: {_eq: "xp"}}) {
+  xpAmount: transaction_aggregate(where: {_and: [
+    {type: {_eq: "xp"}}
+    {_or: [
+      {path: {_nlike: "%piscine%"}}
+      {_and: [
+        {path: {_like: "%piscine%"}}
+        {object: {attrs: {_has_key: "capacity"}}}
+      ]}
+    ]}]},
+    order_by: {createdAt: desc}
+  ) {
     aggregate {
       sum {
         amount
@@ -218,6 +257,7 @@ query Data {
   ){
     type
     amount
+    createdAt
   }
 }
 `
@@ -226,21 +266,38 @@ query Data {
   if (!data) {
     throw new Error('Empty data from graphql request')
   }
-  basicIdentEl.textContent = JSON.stringify(data.basicIdent[0], null, 2)
-  user_id = data.basicIdent[0].id
-  auditRatioEl.textContent = JSON.stringify(data.auditRatio[0], null, 2)
-  xpAmountEl.textContent = JSON.stringify(data.xpAmount[0], null, 2)
-  userLevelEl.textContent = JSON.stringify(data.userLevel[0], null, 2)
+  const user = data.basicIdent?.[0]
+  basicIdentEl.replaceChildren(Lib.kvList(Object.entries(user ?? {})))
+  user_id = user?.id ?? null
+
+  // no ratio → render nothing: the empty mount makes CSS hide the card
+  const ratio = data.auditRatio?.[0]?.auditRatio
+  if (ratio != null) {
+    auditRatioEl.replaceChildren(Lib.statList("audit ratio", Number(ratio).toFixed(2)))
+  }
+
+  // the fork returns aggregate root fields as an object, not a list like user
+  const agg = data.xpAmount?.[0] ?? data.xpAmount
+  const xpSum = agg?.aggregate?.sum?.amount
+  if (xpSum != null) {
+    xpAmountEl.replaceChildren(Lib.statList("total xp", Math.round(xpSum).toLocaleString("en-US")))
+  }
+
+  const level = data.userLevel?.[0]?.amount
+  if (level != null) {
+    userLevelEl.replaceChildren(Lib.statList("level", level))
+  }
 
   const seen = new Set();
-  const skills = data.skills
+  const skills = (data.skills ?? [])
     .filter(({ type }) => {
       if (seen.has(type)) return false;
       seen.add(type);
       return true;
     })
     .map(({ type, amount }) => ({ type, amount }))
-  skillsEl.textContent = JSON.stringify(skills, null, 2)
+  // the mount div is the grid itself: flatten skillList's rows into it
+  skillsEl.replaceChildren(...Lib.skillList(skills).children)
 
   if (!user_id) {
     throw new Error("user_id must not be null")
@@ -268,9 +325,11 @@ query getAudits($userid: Int!) {
   if (!queryAuditsResult) {
     throw new Error('Empty data from graphql request')
   }
-  const sortedAuditResults = queryAuditsResult.audits
+  const sortedAuditResults = (queryAuditsResult.audits ?? [])
     .sort((a, b) => (b.auditedAt).localeCompare(a.auditedAt))
     .map(item => ({"name": item.group.object.name, "type": item.closureType}))
-  auditsEl.textContent = JSON.stringify(sortedAuditResults, null, 2)
+  // the mount div is the grid itself: flatten auditList's rows into it —
+  // a nested kvList would trap the grid in the mount's first column
+  auditsEl.replaceChildren(...Lib.auditList(sortedAuditResults).children)
 }
 
