@@ -40,8 +40,7 @@ body {
 }
 
 /* ticker banner */
-body::before {
-  content: "ZONE01 ·· XP ·· AUDITS ·· SKILLS";
+#masthead {
   display: block;
   position: sticky;
   top: 0;
@@ -457,8 +456,8 @@ button:active {
 .chip.pink { background: var(--pink); }
 
 /* chart panels: black cards, so the svg's own #888/#ccc marks stay readable */
-#main > section:nth-of-type(7),
-#main > section:nth-of-type(8) {
+#main > section:has(#chart1),
+#main > section:has(#chart2) {
   grid-column: 1 / -1;
   padding: 1.5rem 1.5rem 1rem;
   background: var(--ink);
@@ -467,31 +466,22 @@ button:active {
   box-shadow: 10px 10px 0 var(--cyan);
 }
 
-#main > section:nth-of-type(8) { box-shadow: 10px 10px 0 var(--pink); }
+#main > section:has(#chart2) { box-shadow: 10px 10px 0 var(--pink); }
 
 /* graph-paper plot panels: the new svg markup (.nb-plot) swaps the black
    wall for paper + a grid + a black keyline under the curve; the old
    inline-coloured svg (tab that has not reloaded yet) keeps the black card */
-#main > section:nth-of-type(7):has(.nb-plot),
-#main > section:nth-of-type(8):has(.nb-plot) {
+#main > section:has(#chart1):has(.nb-plot),
+#main > section:has(#chart2):has(.nb-plot) {
   background: var(--paper);
   color: var(--ink);
 }
 
-#main > section:nth-of-type(7):has(.nb-plot) h2,
-#main > section:nth-of-type(8):has(.nb-plot) h2 {
+#main > section:has(#chart1):has(.nb-plot) h2,
+#main > section:has(#chart2):has(.nb-plot) h2 {
   border-color: var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
 }
-
-#main > section:has(.nb-plot) svg {
-  --nb-ink: var(--ink);      /* axes + ticks */
-  --nb-muted: #46413a;       /* tick labels */
-  --nb-outline: var(--ink);  /* keyline under the accent curve */
-}
-
-#main > section:has(.nb-plot) .nb-grid-fill { display: block; }
-#main > section:has(.nb-plot) .nb-hatch { opacity: 0.9; }
 
 #main h2 {
   display: inline-block;
@@ -509,49 +499,13 @@ button:active {
   letter-spacing: 2px;
 }
 
-/* chart plot internals: lib.js emits classes only; the palette lives here.
-   --nb-outline is the keyline under the curve: transparent on the black
-   panel, ink on the paper panel (see the graph-paper block above) */
-#chart1 svg, #chart2 svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  --nb-ink: #f5f0e6;      /* axes + ticks */
-  --nb-muted: #b9b3a8;    /* tick labels */
-  --nb-outline: transparent;
-}
-
-#chart1 { --nb-accent: var(--yellow); }
-#chart2 { --nb-accent: var(--cyan); }
-
-.nb-grid-fill { display: none; }
-.nb-grid-line { fill: none; stroke: var(--nb-grid, rgba(17, 17, 17, 0.1)); stroke-width: 1; }
-.nb-hatch { stroke: var(--nb-accent); stroke-width: 2.5; opacity: 0.5; }
-.nb-axis { stroke: var(--nb-ink); stroke-width: 2; }
-.nb-label {
-  fill: var(--nb-muted);
-  font-family: var(--mono);
-  font-size: 9.5px;
-  font-weight: 700;
-}
-.nb-curve, .nb-curve-outline {
-  fill: none;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.nb-curve-outline { stroke: var(--nb-outline); stroke-width: 5; }
-.nb-curve { stroke: var(--nb-accent); stroke-width: 2; }
-.nb-ref { stroke: var(--pink); stroke-width: 2; stroke-dasharray: 7 6; }
-.nb-badge { fill: var(--nb-accent); }
-.nb-badge-text { fill: #111; font-family: var(--mono); font-size: 10px; font-weight: 900; }
-
 /* ── small screens ────────────────────────────────────────────── */
 
 @media (max-width: 560px) {
   #loginForm,
   #main > section[id] { rotate: 0deg; }
   #main { gap: 1.4rem; }
-  body::before { letter-spacing: 2px; }
+  #masthead { letter-spacing: 2px; }
   .kv.big .v { font-size: 22px; }
 }
 

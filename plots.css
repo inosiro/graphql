@@ -1,0 +1,46 @@
+/* svg timeseries plots: plots.js emits classes only; the palette lives here.
+   style.css owns the panel cards (black card ↔ graph paper) and flips the
+   svg's vars there; this file owns the svg itself. --nb-outline is the
+   keyline under the curve: transparent on the black panel, ink on paper */
+#chart1 svg, #chart2 svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  --nb-ink: #f5f0e6;      /* axes + ticks */
+  --nb-muted: #b9b3a8;    /* tick labels */
+  --nb-outline: transparent;
+}
+
+#chart1 { --nb-accent: var(--yellow); }
+#chart2 { --nb-accent: var(--cyan); }
+
+/* paper panel mode: darker marks (style.css swaps the card when .nb-plot is present) */
+#main > section:has(.nb-plot) svg {
+  --nb-ink: var(--ink);      /* axes + ticks */
+  --nb-muted: #46413a;       /* tick labels */
+  --nb-outline: var(--ink);  /* keyline under the accent curve */
+}
+
+#main > section:has(.nb-plot) .nb-grid-fill { display: block; }
+#main > section:has(.nb-plot) .nb-hatch { opacity: 0.9; }
+
+.nb-grid-fill { display: none; }
+.nb-grid-line { fill: none; stroke: var(--nb-grid, rgba(17, 17, 17, 0.1)); stroke-width: 1; }
+.nb-hatch { stroke: var(--nb-accent); stroke-width: 2.5; opacity: 0.5; }
+.nb-axis { stroke: var(--nb-ink); stroke-width: 2; }
+.nb-label {
+  fill: var(--nb-muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.nb-curve, .nb-curve-outline {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.nb-curve-outline { stroke: var(--nb-outline); stroke-width: 5; }
+.nb-curve { stroke: var(--nb-accent); stroke-width: 2; }
+.nb-ref { stroke: var(--pink); stroke-width: 2; stroke-dasharray: 7 6; }
+.nb-badge { fill: var(--nb-accent); }
+.nb-badge-text { fill: #111; font-family: var(--mono); font-size: 10px; font-weight: 900; }

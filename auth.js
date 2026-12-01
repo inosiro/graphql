@@ -1,12 +1,93 @@
-import * as Lib from "./lib.js";
+import { el, kvList, statList, skillList, auditList, jwtBlock, jwtStamps } from "./render.js"
+import { svgTimeseriesPlot } from "./plots.js"
+import { QUERY_XP, QUERY_AUDIT_RATIO, QUERY_DASHBOARD, QUERY_AUDITS, QUERY_COHORT } from "./queries.js"
+
+/**
+ * Thrown when a JWT cannot be decoded.
+ */
+class InvalidTokenError extends Error {
+  constructor(message) {
+    super(message)
+    this.name = "InvalidTokenError"
+  }
+}
+
+/**
+ * Decode a Base64URL string into UTF-8 text.
+ *
+ * JWT uses Base64URL encoding:
+ *   "+" => "-"
+ *   "/" => "_"
+ *   padding "=" omitted
+ */
+const decodeBase64Url = (input) => {
+  if (typeof input !== "string") {
+    throw new TypeError("Expected string")
+  }
+
+  // JWT segments may contain only Base64URL characters.
+  if (!/^[A-Za-z0-9_-]+$/.test(input) || input.length % 4 === 1) {
+    throw new Error("Invalid Base64URL characters")
+  }
+
+  // Convert Base64URL -> Base64.
+  let base64 = input
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(input.length / 4) * 4, "=")
+
+  // Decode base64 into raw bytes.
+  const binary = atob(base64)
+  const bytes = Uint8Array.from(binary, char => char.charCodeAt(0))
+
+  // Decode UTF-8.
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+}
+
+const jwtDecode = (token, { header = false } = {}) => {
+  if (typeof token !== "string") {
+    throw new InvalidTokenError("JWT must be a string")
+  }
+
+  const parts = token.split(".")
+
+  if (parts.length !== 3) {
+    throw new InvalidTokenError("JWT must contain exactly 3 parts")
+  }
+
+  const segment = header ? parts[0] : parts[1]
+  let json
+
+  try {
+    json = decodeBase64Url(segment)
+  } catch (err) {
+    throw new InvalidTokenError(`Invalid JWT encoding: ${err.message}`)
+  }
+
+  try {
+    return JSON.parse(json)
+  } catch (err) {
+    throw new InvalidTokenError(`Invalid JWT JSON: ${err.message}`)
+  }
+}
+
+const encodeBase64 = (utf8_text) => {
+  if (typeof utf8_text !== "string") {
+    throw new TypeError("Expected string")
+  }
+  const bytes = new TextEncoder().encode(utf8_text)
+  let binary = ""
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary)
+}
 
 const GRAPHQL_URL = "https://platform.zone01.gr/api/graphql-engine/v1/graphql"
 const AUTH_URL = "https://platform.zone01.gr/api/auth/signin"
 let jwt = null // kept in memory, lost when the page is refreshed
 
 const form = document.querySelector("#loginForm")
-const loginBtn = document.querySelector("#loginBtn")
 
+const mastheadEl = document.querySelector("#masthead")
 const statusEl = document.querySelector("#status")
 const jwtEl = document.querySelector("#jwt")
 
@@ -23,7 +104,7 @@ const chart1El = document.querySelector("#chart1")
 const chart2El = document.querySelector("#chart2")
 
 async function signIn(username_email, password) {
-  const basicCredentials = Lib.encodeBase64(`${username_email}:${password}`)
+  const basicCredentials = encodeBase64(`${username_email}:${password}`)
   const response = await fetch(AUTH_URL, {
     method: "POST",
     headers: { "Authorization": `Basic ${basicCredentials}`},
@@ -68,7 +149,8 @@ async function graphqlRequest(query, variables = {}) {
 form.addEventListener("submit", async (event) => {
   event.preventDefault()
   jwt = null
-  
+  clearCohort()
+
   const formData = new FormData(form)
   const username_email = formData.get("username_email")
   const password = formData.get("password")
@@ -77,8 +159,8 @@ form.addEventListener("submit", async (event) => {
     form.hidden = true
     mainEl.hidden = false
 
-    const header = Lib.jwtDecode(jwt, { header: true })
-    const payload = Lib.jwtDecode(jwt)
+    const header = jwtDecode(jwt, { header: true })
+    const payload = jwtDecode(jwt)
 
     // status bar: message + login facts + token toggle for the dropdown panel
     const toggle = document.createElement("button")
@@ -93,20 +175,21 @@ form.addEventListener("submit", async (event) => {
       toggle.setAttribute("aria-expanded", String(open))
     })
 
-    const stamps = Lib.jwtStamps(header, payload)
+    const stamps = jwtStamps(header, payload)
     statusEl.replaceChildren(
-      Lib.el("span", "statusMsg", "logged in"),
-      ...(stamps.length ? [Lib.el("span", "statusStamps", stamps.join(" · "))] : []),
+      el("span", "statusMsg", "logged in"),
+      ...(stamps.length ? [el("span", "statusStamps", stamps.join(" · "))] : []),
       toggle,
     )
 
     jwtEl.classList.remove("open")
     jwtEl.replaceChildren(
-      Lib.jwtBlock("header", header, "lime"),
-      Lib.jwtBlock("payload", payload, "pink"),
+      jwtBlock("header", header, "lime"),
+      jwtBlock("payload", payload, "pink"),
     )
 
     await getData()
+    await loadCohort()
     await plotXP()
     await plotAuditRatio()
   } catch (error) {
@@ -119,6 +202,7 @@ form.addEventListener("submit", async (event) => {
 
 logoutBtn.addEventListener("click", () => {
   jwt = null
+  clearCohort()
   jwtEl.classList.remove("open")
   jwtEl.replaceChildren()
   form.hidden = false
@@ -128,18 +212,7 @@ logoutBtn.addEventListener("click", () => {
 })
 
 const plotAuditRatio = async () => {
-  const queryAudits = `
-query getAudits {
-  xps: transaction(where: {_or: [
-    {type: {_eq: "down"}}
-    {type: {_eq: "up"}}
-  ]}) {
-    createdAt
-    amount
-    type
-  }
-}`
-  const result = await graphqlRequest(queryAudits)
+  const result = await graphqlRequest(QUERY_AUDIT_RATIO)
   if (!result) {
     throw new Error('Empty data from graphql request')
   }
@@ -181,29 +254,11 @@ query getAudits {
     // them; if none are left the panel stays empty and CSS hides it
     .filter(({ value }) => Number.isFinite(value))
 
-  Lib.svgTimeseriesPlot(dailyRatioHistory, chart2El, false, "audit ratio", true)
+  svgTimeseriesPlot(dailyRatioHistory, chart2El, false, "audit ratio", true)
 }
 
 const plotXP = async () => {
-const queryXP = `
- query Data {
- xps: transaction(where: {_and: [
-{type: {_eq: "xp"}}
-  {_or: [
-    {path: {_nlike: "%piscine%"}}
-    {_and: [
-      {path: {_like: "%piscine%"}}
-      {object: {attrs: {_has_key: "capacity"}}}
-    ]}
-  ]}]},
-  order_by: {createdAt: desc}
-) {
-  createdAt
-  amount
-}
- }`
-
-  const result = await graphqlRequest(queryXP)
+  const result = await graphqlRequest(QUERY_XP)
   if (!result) {
     throw new Error('Empty data from graphql request')
   }
@@ -211,81 +266,35 @@ const queryXP = `
     .map(item => ({ date: new Date(item.createdAt), value: item.amount }))
     .sort((a, b) => a.date - b.date)
 
-  Lib.svgTimeseriesPlot(data, chart1El, true, "xp (cumulative)", false)
+  svgTimeseriesPlot(data, chart1El, true, "xp (cumulative)", false)
 }
 
 const getData = async () => {
-  const query = `
-query Data {
-  basicIdent: user {
-    id
-    email
-    firstName
-    lastName
-  }
-  auditRatio: user {
-    auditRatio
-  }
-  xpAmount: transaction_aggregate(where: {_and: [
-    {type: {_eq: "xp"}}
-    {_or: [
-      {path: {_nlike: "%piscine%"}}
-      {_and: [
-        {path: {_like: "%piscine%"}}
-        {object: {attrs: {_has_key: "capacity"}}}
-      ]}
-    ]}]},
-    order_by: {createdAt: desc}
-  ) {
-    aggregate {
-      sum {
-        amount
-      }
-    }
-  }
-  userLevel: transaction(
-    where: {type: {_eq: "level"}},
-    order_by: {createdAt: desc},
-    limit: 1
-  ){
-    type
-    amount
-  }
-  skills: transaction(
-    where: {type: {_like: "skill_%"}},
-    order_by: {createdAt: desc}
-  ){
-    type
-    amount
-    createdAt
-  }
-}
-`
   let user_id = null
-  const data = await graphqlRequest(query)
+  const data = await graphqlRequest(QUERY_DASHBOARD)
   if (!data) {
     throw new Error('Empty data from graphql request')
   }
   const user = data.basicIdent?.[0]
-  basicIdentEl.replaceChildren(Lib.kvList(Object.entries(user ?? {})))
+  basicIdentEl.replaceChildren(kvList(Object.entries(user ?? {})))
   user_id = user?.id ?? null
 
   // no ratio → render nothing: the empty mount makes CSS hide the card
   const ratio = data.auditRatio?.[0]?.auditRatio
   if (ratio != null) {
-    auditRatioEl.replaceChildren(Lib.statList("audit ratio", Number(ratio).toFixed(2)))
+    auditRatioEl.replaceChildren(statList("audit ratio", Number(ratio).toFixed(2)))
   }
 
   // the fork returns aggregate root fields as an object, not a list like user
   const agg = data.xpAmount?.[0] ?? data.xpAmount
   const xpSum = agg?.aggregate?.sum?.amount
   if (xpSum != null) {
-    xpAmountEl.replaceChildren(Lib.statList("total xp", Math.round(xpSum).toLocaleString("en-US")))
+    xpAmountEl.replaceChildren(statList("total xp", Math.round(xpSum).toLocaleString("en-US")))
   }
 
   const level = data.userLevel?.[0]?.amount
   if (level != null) {
-    userLevelEl.replaceChildren(Lib.statList("level", level))
+    userLevelEl.replaceChildren(statList("level", level))
   }
 
   const seen = new Set();
@@ -297,31 +306,13 @@ query Data {
     })
     .map(({ type, amount }) => ({ type, amount }))
   // the mount div is the grid itself: flatten skillList's rows into it
-  skillsEl.replaceChildren(...Lib.skillList(skills).children)
+  skillsEl.replaceChildren(...skillList(skills).children)
 
   if (!user_id) {
     throw new Error("user_id must not be null")
   }
 
-  const queryAudits = `
-query getAudits($userid: Int!) {
-  audits: audit(
-    where: {
-      auditorId: {_eq: $userid},
-      auditedAt: {_is_null: false}
-  }) {
-    auditedAt
-    closureType
-    id
-    group {
-      object {
-        name
-      }
-    }
-  }
-}
-`
-  const queryAuditsResult = await graphqlRequest(queryAudits, { "userid": user_id })
+  const queryAuditsResult = await graphqlRequest(QUERY_AUDITS, { "userid": user_id })
   if (!queryAuditsResult) {
     throw new Error('Empty data from graphql request')
   }
@@ -330,6 +321,19 @@ query getAudits($userid: Int!) {
     .map(item => ({"name": item.group.object.name, "type": item.closureType}))
   // the mount div is the grid itself: flatten auditList's rows into it —
   // a nested kvList would trap the grid in the mount's first column
-  auditsEl.replaceChildren(...Lib.auditList(sortedAuditResults).children)
+  auditsEl.replaceChildren(...auditList(sortedAuditResults).children)
 }
 
+const clearCohort = () => mastheadEl.querySelector(".mastheadMeta")?.remove()
+
+const loadCohort = async () => {
+  const data = await graphqlRequest(QUERY_COHORT)
+  if (!data) {
+    throw new Error('Empty data from graphql request')
+  }
+  const { campus, labels } = data.cohort?.[0] ?? {}
+  const parts = [campus, ...(labels ?? []).map(({ labelName }) => labelName)]
+    .filter(Boolean)
+  if (!parts.length) return
+  mastheadEl.append(el("span", "mastheadMeta", ` ·· ${parts.join(" ·· ")}`))
+}
